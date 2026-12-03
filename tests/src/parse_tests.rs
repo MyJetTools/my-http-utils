@@ -460,6 +460,30 @@ fn missing_required_path() {
 fn reads_body_false_for_query_only_model() {
     const { assert!(!RequiredQuery::READS_BODY) };
     const { assert!(!RequiredQuery::READS_BODY_RAW) };
+    const { assert!(!RequiredQuery::READS_BODY_JSON) };
+}
+
+// ---- READS_BODY_JSON: which bodies are JSON ---------------------------------
+
+#[derive(MyHttpInput)]
+struct RawDataModel {
+    #[http_body_raw(description = "")]
+    body: RawData,
+}
+
+#[test]
+fn reads_body_json_is_set_for_json_bodies_only() {
+    // `#[http_body]` fields, and a typed raw body.
+    const { assert!(AllSources::READS_BODY_JSON) };
+    const { assert!(QueryAuditInput::READS_BODY_JSON) };
+
+    // Raw bytes or text, whatever their content type.
+    const { assert!(!RawBytesModel::READS_BODY_JSON) };
+    const { assert!(!RawDataModel::READS_BODY_JSON) };
+    const { assert!(!RawStringModel::READS_BODY_JSON) };
+
+    // Form data.
+    const { assert!(!FormModel::READS_BODY_JSON) };
 }
 
 // ---- regressions from the adversarial review -------------------------------

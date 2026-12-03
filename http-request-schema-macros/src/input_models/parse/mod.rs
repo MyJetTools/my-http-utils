@@ -78,6 +78,17 @@ pub fn generate_parse(
     // `parse_with_body_stream`, and this one materialised, as `parse` reads it.
     let reads_body_raw = props.body_raw_field.is_some();
 
+    // READS_BODY_JSON: the body is meant to be JSON - `#[http_body]` fields, or a
+    // `#[http_body_raw]` `RawDataTyped<T>`. Not the other raw types (`Vec<u8>`, `RawData`,
+    // `String`: bytes or text, whatever their content type), not form data, not a stream.
+    // (`Option<RawDataTyped<T>>` does not compile as a raw body: the client writer would need
+    // `Serialize` on it.) Matched by name, as the client writer matches it.
+    let body_raw_is_raw_data_typed = match props.body_raw_field.as_ref().map(|f| &f.property.ty) {
+        Some(PropertyType::Struct(name, _)) => name.as_str() == "RawDataTyped",
+        _ => false,
+    };
+    let reads_body_json = props.body_fields.is_some() || body_raw_is_raw_data_typed;
+
     // The parsing `BodyReader` (content-type dispatch) is only needed for reading NAMED body
     // fields — json / form-data, or an Option `#[http_body_raw]` (which reads a named field).
     // A non-Option `#[http_body_raw]` takes the whole body verbatim via `read_raw_body` and must
@@ -214,6 +225,15 @@ pub fn generate_parse(
             /// it is, not for named fields. Implies [`Self::READS_BODY`]. Emitted for **every**
             /// model (`false` for the rest), like [`Self::STREAMS_BODY`].
             pub const READS_BODY_RAW: bool = #reads_body_raw;
+
+            /// `true` when this model reads its body as JSON: `#[http_body]` fields, or a
+            /// `#[http_body_raw]` `RawDataTyped<T>`. `false` for a raw byte or text body, form
+            /// data and a streamed body. Implies [`Self::READS_BODY`]. Emitted for **every**
+            /// model, like [`Self::STREAMS_BODY`].
+            ///
+            /// `parse` itself does not look at it. It is for the server: my-http-server takes
+            /// such a body on a `POST` / `PUT` / `DELETE` route only as `application/json`.
+            pub const READS_BODY_JSON: bool = #reads_body_json;
 
             /// Parses the model out of an abstract [`my_http_utils::http_input::core::THttpRequest`].
             /// Synchronous: the body is expected to be already received (see [`Self::READS_BODY`]).
